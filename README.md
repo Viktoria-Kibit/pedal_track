@@ -26,3 +26,11 @@ flutter run -d <ID_телефона>
 - Локальні перевірки: `flutter analyze` і `flutter test`. Тести підставляють тестовий репозиторій та перевіряють поведінку інтерфейсу.
 
 Документація: [Firebase для Android](https://firebase.google.com/docs/android/setup) · [Analytics DebugView](https://firebase.google.com/docs/analytics/debugview) · [Перевірка Crashlytics](https://firebase.google.com/docs/crashlytics/flutter/test-implementation).
+
+## Результат перевірки на Samsung
+
+- Firebase Authentication: у консолі ввімкнено Email/Password, а в DebugView зафіксовано успішний вхід (`login`).
+- Firebase Analytics: у DebugView зафіксовано `screen_view` після переходів між вкладками. Якщо телефон реєструє події, а DebugView порожній, перевірте доступ до серверів Analytics. На тестовому Samsung події надійшли після тимчасової зміни налаштування приватного DNS.
+- Firebase Crashlytics: у консолі з’явився нефатальний виняток `PedalTrack Lab 4 test exception` із тестового Samsung.
+
+Доставку листа для відновлення пароля та зміну пароля в хмарному проєкті окремо ще не перевірено.
