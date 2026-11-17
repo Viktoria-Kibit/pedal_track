@@ -2,8 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../core/widgets/custom_button.dart';
 import '../core/widgets/custom_textfield.dart';
-import 'home_screen.dart';
-import 'rides_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
