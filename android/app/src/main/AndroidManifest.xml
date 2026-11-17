@@ -1,6 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.INTERNET" />
     <application
-        android:label="pedal_track"
+        android:label="PedalTrack"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

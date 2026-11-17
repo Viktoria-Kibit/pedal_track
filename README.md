@@ -1,59 +1,28 @@
-# PedalTrack
+# PedalTrack · лабораторна робота №4
 
-PedalTrack — кросплатформний Flutter-застосунок для ведення журналу велопоїздок і обслуговування велосипеда. Проєкт створено для лабораторної роботи №3 з дисципліни «Кросплатформне програмування»: він демонструє базову структуру застосунку та основні екрани за розробленим дизайном.
+Гілка `lab4-firebase` містить Android-версію PedalTrack із Firebase Authentication, Analytics та Crashlytics. Вхід і реєстрація працюють через email та пароль, відновлення пароля надсилає лист через Firebase. У профілі можна змінити ім’я, HTTPS-посилання на аватар і пароль, а також вийти з облікового запису. Статистика, поїздки й ремонти використовують демонстраційні дані.
 
-## Можливості інтерфейсу
+## Підключення Firebase
 
-- Вхід і реєстрація з переходами між екранами.
-- Домашній екран зі статистикою поїздок і швидким доступом до розділів.
-- Перегляд списків поїздок і ремонтів, а також форми для додавання та редагування записів.
-- Профіль із полями особистих даних і зміни пароля.
-- Спільні елементи інтерфейсу: кнопка та текстове поле.
+1. У Firebase Console створіть або відкрийте проєкт із Google Analytics. Зареєструйте Android-застосунок з ідентифікатором `com.example.pedal_track`.
+2. Завантажте `google-services.json` до `android/app/`. Gradle підключає плагіни Google Services та Crashlytics, коли цей файл присутній. Після заміни конфігурації зупиніть застосунок і зберіть його повторно.
+3. У **Authentication → Get started → Sign-in method** увімкніть **Email/Password**.
+4. Підключіть і розблокуйте Android-телефон. Підтвердьте дозвіл на налагодження USB, якщо телефон його запитає. У PowerShell виконайте:
 
-## Межі реалізації
-
-Це навчальний UI-прототип без бізнес-логіки та серверної частини. Авторизація й реєстрація не перевіряють введені дані, а записи поїздок, ремонтів і статистика є демонстраційними даними в коді. Форми не зберігають зміни. Діалог відновлення пароля перевіряє формат email і показує демонстраційне підтвердження. Оновлення профілю також показує повідомлення.
-
-## Структура проєкту
-
-```text
-lib/
-├── main.dart
-├── core/
-│   └── widgets/
-│       ├── custom_button.dart
-│       ├── custom_textfield.dart
-│       └── delete_confirmation_dialog.dart
-└── screens/
-    ├── add_repair_screen.dart
-    ├── add_ride_screen.dart
-    ├── home_screen.dart
-    ├── login_screen.dart
-    ├── main_screen.dart
-    ├── profile_screen.dart
-    ├── register_screen.dart
-    ├── repairs_screen.dart
-    └── rides_screen.dart
-
-test/
-└── widget_test.dart
-```
-
-Точка входу — `lib/main.dart`. Після входу або реєстрації відкривається `MainScreen` із нижньою навігацією між домашнім екраном, поїздками, ремонтами та профілем. Повторно використовувані віджети розміщені в `lib/core/widgets/`.
-
-## Запуск
-
-Потрібні встановлені Flutter SDK і сумісний емулятор або пристрій.
-
-```bash
+```powershell
+git switch lab4-firebase
 flutter pub get
-flutter run
+flutter devices
+flutter run -d <ID_телефона>
 ```
 
-## Перевірки
+Для `-d` використайте ідентифікатор із виводу `flutter devices`. Команда `flutter run` за замовчуванням використовує debug-збірку, у якій доступна кнопка тестування Crashlytics.
 
-Команда `flutter test` запускає тести діалогу відновлення пароля. Вони перевіряють валідацію email, демонстраційне підтвердження, скасування та доступність кнопки надсилання на вузькому екрані з відкритою клавіатурою.
+## Демонстрація
 
-## Репозиторій
+- **Authentication.** Зареєструйте тестовий акаунт, перезапустіть застосунок і перевірте відновлення сеансу. У профілі змініть ім’я, перегляньте аватар за HTTPS-посиланням і перевірте зміну пароля з правильним та неправильним поточним паролем. Вийдіть, увійдіть із новим паролем і перевірте **Forgot password?** на адресі, до якої маєте доступ.
+- **Analytics.** Перед запуском виконайте `adb shell setprop debug.firebase.analytics.app com.example.pedal_track`. Якщо `adb` відсутній у PATH, запустіть `platform-tools/adb.exe` з папки Android SDK. Увійдіть і відкрийте кілька вкладок. У **Analytics → DebugView** мають з’явитися `login`, `screen_view` та `sign_up` для нового акаунта. Після перевірки вимкніть режим командою `adb shell setprop debug.firebase.analytics.app .none.`.
+- **Crashlytics.** У debug-збірці відкрийте **Profile → Record Crashlytics test error**, натисніть кнопку один раз і перезапустіть застосунок. У **Crashlytics → Dashboard** виберіть Android-застосунок та перевірте, що фільтр охоплює нефатальні помилки. Очікувана назва помилки — `PedalTrack Lab 4 test exception`.
+- Локальні перевірки: `flutter analyze` і `flutter test`. Тести підставляють тестовий репозиторій та перевіряють поведінку інтерфейсу.
 
-[github.com/Viktoria-Kibit/pedal_track](https://github.com/Viktoria-Kibit/pedal_track)
+Документація: [Firebase для Android](https://firebase.google.com/docs/android/setup) · [Analytics DebugView](https://firebase.google.com/docs/analytics/debugview) · [Перевірка Crashlytics](https://firebase.google.com/docs/crashlytics/flutter/test-implementation).

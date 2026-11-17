@@ -1,11 +1,8 @@
 // lib/screens/home_screen.dart
 import 'package:flutter/material.dart';
 
-import 'profile_screen.dart';
-import 'rides_screen.dart';
 import 'add_ride_screen.dart';
 import 'add_repair_screen.dart';
-import 'repairs_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
