@@ -30,6 +30,8 @@ class _AddRideScreenState extends State<AddRideScreen> {
     if (_busy || !_formKey.currentState!.validate()) return;
     _formKey.currentState!.save();
     final record = {...?initialData, ..._values};
+    record['distance'] =
+        '${recordNumber(record['distance']!).toStringAsFixed(1)} km';
     final hours = recordNumber(
       record['hours']!.isEmpty ? '0' : record['hours']!,
     );

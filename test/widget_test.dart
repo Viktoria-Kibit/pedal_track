@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:pedal_track/auth/auth_repository.dart';
 import 'package:pedal_track/main.dart';
+import 'package:pedal_track/core/widgets/custom_button.dart';
 
 class TestAuth implements AuthRepository {
   TestAuth({this.account});
@@ -75,6 +76,34 @@ Future<void> fill(WidgetTester tester, int index, String value) async {
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
+  testWidgets('Journal routes share Provider and update persisted data', (
+    tester,
+  ) async {
+    final auth = TestAuth(
+      account: const Account(
+        id: 'test',
+        email: 'alex@example.com',
+        name: 'Alex',
+      ),
+    );
+    addTearDown(auth.changes.close);
+    await tester.pumpWidget(MyApp(repository: auth));
+    await tester.pumpAndSettle();
+    await tap(tester, 'Rides');
+    await tester.pumpAndSettle();
+    await tap(tester, 'Sep 28, 2026');
+    await tester.pumpAndSettle();
+    expect(find.text('Ride Details'), findsOneWidget);
+    await tap(tester, 'Edit');
+    await tester.pumpAndSettle();
+    await fill(tester, 1, '60 km');
+    final save = find.widgetWithText(CustomButton, 'Update Ride');
+    await tester.ensureVisible(save);
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(find.text('60.0 km'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
   testWidgets('Registration validates the form before creating an account', (
     tester,
   ) async {

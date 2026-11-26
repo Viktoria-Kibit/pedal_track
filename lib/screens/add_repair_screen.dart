@@ -30,6 +30,9 @@ class _AddRepairScreenState extends State<AddRepairScreen> {
     if (_busy || !_formKey.currentState!.validate()) return;
     _formKey.currentState!.save();
     final record = {...?initialData, ..._values};
+    record['cost'] = '\$${recordNumber(record['cost']!).toStringAsFixed(2)}';
+    record['mileage'] =
+        '${recordNumber(record['mileage']!).toStringAsFixed(1)} km';
     await _run(() => context.read<JournalModel>().saveRecord(true, record));
   }
 

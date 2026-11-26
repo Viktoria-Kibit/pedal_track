@@ -4,8 +4,10 @@ import 'package:intl/intl.dart';
 import '../data/journal_storage.dart';
 
 DateTime recordDate(String value) {
-  final iso = DateTime.tryParse(value);
-  return iso ?? DateFormat('MMM d, yyyy', 'en_US').parseStrict(value);
+  if (RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(value)) {
+    return DateFormat('yyyy-MM-dd').parseStrict(value);
+  }
+  return DateFormat('MMM d, yyyy', 'en_US').parseStrict(value);
 }
 
 String? validateRecordDate(String? value) {
