@@ -1,5 +1,8 @@
 // lib/screens/add_ride_screen.dart
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../state/journal_model.dart';
 
 import '../core/record_validators.dart';
 import '../core/widgets/delete_confirmation_dialog.dart';
@@ -18,6 +21,47 @@ class _AddRideScreenState extends State<AddRideScreen> {
   final _formKey = GlobalKey<FormState>();
   Map<String, String>? get initialData => widget.initialData;
   bool get isEditing => initialData != null;
+
+  final Map<String, String> _values = {};
+  bool _busy = false;
+  String? _error;
+
+  Future<void> _save() async {
+    if (_busy || !_formKey.currentState!.validate()) return;
+    _formKey.currentState!.save();
+    final record = {...?initialData, ..._values};
+    final hours = recordNumber(
+      record['hours']!.isEmpty ? '0' : record['hours']!,
+    );
+    final minutes = recordNumber(
+      record['minutes']!.isEmpty ? '0' : record['minutes']!,
+    );
+    if (hours * 60 + minutes <= 0) {
+      setState(() => _error = 'Enter a duration greater than zero.');
+      return;
+    }
+    record['hours'] = hours.toInt().toString();
+    record['minutes'] = minutes.toInt().toString();
+    record['duration'] = '${hours.toInt()}h ${minutes.toInt()}m';
+    await _run(() => context.read<JournalModel>().saveRecord(false, record));
+  }
+
+  Future<void> _run(Future<void> Function() operation) async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await operation();
+      if (mounted) Navigator.pop(context);
+    } catch (_) {
+      if (mounted) {
+        setState(() => _error = 'Could not save changes. Try again.');
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -49,16 +93,17 @@ class _AddRideScreenState extends State<AddRideScreen> {
               children: [
                 _buildLabeledTextField(
                   label: 'Date',
+                  field: 'date',
                   hint: 'Sep 29, 2026',
                   initialValue: initialData?['date'],
                   prefixIcon: Icons.calendar_today_outlined,
-                  validator: (value) =>
-                      requiredRecordValue(value, 'Enter a date.'),
+                  validator: validateRecordDate,
                 ),
                 const SizedBox(height: 20),
 
                 _buildLabeledTextField(
                   label: 'Distance',
+                  field: 'distance',
                   hint: 'e.g. 45 km',
                   initialValue: initialData?['distance'],
                   prefixIcon: Icons.route_outlined,
@@ -81,6 +126,7 @@ class _AddRideScreenState extends State<AddRideScreen> {
                     Expanded(
                       child: _buildSimpleTextField(
                         hint: 'h',
+                        field: 'hours',
                         initialValue:
                             initialData?['hours'] ?? (isEditing ? '2 h' : null),
                         prefixIcon: Icons.access_time,
@@ -96,6 +142,7 @@ class _AddRideScreenState extends State<AddRideScreen> {
                     Expanded(
                       child: _buildSimpleTextField(
                         hint: 'min',
+                        field: 'minutes',
                         initialValue:
                             initialData?['minutes'] ??
                             (isEditing ? '27 min' : null),
@@ -123,6 +170,7 @@ class _AddRideScreenState extends State<AddRideScreen> {
                 const SizedBox(height: 8),
                 TextFormField(
                   maxLines: 4,
+                  onSaved: (value) => _values['notes'] = value?.trim() ?? '',
                   initialValue:
                       initialData?['notes'] ??
                       (isEditing ? 'Some notes about ride' : null),
@@ -148,13 +196,14 @@ class _AddRideScreenState extends State<AddRideScreen> {
                 ),
                 const SizedBox(height: 32),
 
+                if (_error != null)
+                  Text(_error!, style: const TextStyle(color: Colors.red)),
+                if (_busy) const LinearProgressIndicator(),
                 // Головна кнопка дії
                 CustomButton(
                   text: isEditing ? 'Update Ride' : 'Save Ride',
                   onPressed: () {
-                    if (_formKey.currentState!.validate()) {
-                      Navigator.pop(context);
-                    }
+                    if (!_busy) _save();
                   },
                 ),
 
@@ -166,11 +215,17 @@ class _AddRideScreenState extends State<AddRideScreen> {
                     backgroundColor: const Color(0xFFBEBEBE),
                     textColor: Colors.white,
                     onPressed: () async {
+                      if (_busy) return;
                       final confirmed = await showDeleteConfirmationDialog(
                         context,
                       );
                       if (confirmed == true && context.mounted) {
-                        Navigator.pop(context);
+                        await _run(
+                          () => context.read<JournalModel>().deleteRecord(
+                            false,
+                            initialData!['id']!,
+                          ),
+                        );
                       }
                     },
                   ),
@@ -186,6 +241,7 @@ class _AddRideScreenState extends State<AddRideScreen> {
   Widget _buildLabeledTextField({
     required String label,
     required String hint,
+    required String field,
     String? initialValue,
     IconData? prefixIcon,
     String? Function(String?)? validator,
@@ -193,6 +249,7 @@ class _AddRideScreenState extends State<AddRideScreen> {
     return TextFormField(
       initialValue: initialValue,
       validator: validator,
+      onSaved: (value) => _values[field] = value?.trim() ?? '',
       decoration: InputDecoration(
         labelText: label,
         hintText: hint,
@@ -223,6 +280,7 @@ class _AddRideScreenState extends State<AddRideScreen> {
 
   Widget _buildSimpleTextField({
     required String hint,
+    required String field,
     String? initialValue,
     IconData? prefixIcon,
     String? Function(String?)? validator,
@@ -230,6 +288,7 @@ class _AddRideScreenState extends State<AddRideScreen> {
     return TextFormField(
       initialValue: initialValue,
       validator: validator,
+      onSaved: (value) => _values[field] = value?.trim() ?? '',
       decoration: InputDecoration(
         hintText: hint,
         hintStyle: const TextStyle(color: Color(0xFF9E9E9E)),

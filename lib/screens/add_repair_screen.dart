@@ -1,5 +1,8 @@
 // lib/screens/add_repair_screen.dart
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../state/journal_model.dart';
 
 import '../core/record_validators.dart';
 import '../core/widgets/delete_confirmation_dialog.dart';
@@ -18,6 +21,34 @@ class _AddRepairScreenState extends State<AddRepairScreen> {
   final _formKey = GlobalKey<FormState>();
   Map<String, String>? get initialData => widget.initialData;
   bool get isEditing => initialData != null;
+
+  final Map<String, String> _values = {};
+  bool _busy = false;
+  String? _error;
+
+  Future<void> _save() async {
+    if (_busy || !_formKey.currentState!.validate()) return;
+    _formKey.currentState!.save();
+    final record = {...?initialData, ..._values};
+    await _run(() => context.read<JournalModel>().saveRecord(true, record));
+  }
+
+  Future<void> _run(Future<void> Function() operation) async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await operation();
+      if (mounted) Navigator.pop(context);
+    } catch (_) {
+      if (mounted) {
+        setState(() => _error = 'Could not save changes. Try again.');
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -49,16 +80,17 @@ class _AddRepairScreenState extends State<AddRepairScreen> {
               children: [
                 _buildLabeledTextField(
                   label: 'Date',
+                  field: 'date',
                   hint: 'Sep 29, 2026',
                   initialValue: initialData?['date'],
                   prefixIcon: Icons.calendar_today_outlined,
-                  validator: (value) =>
-                      requiredRecordValue(value, 'Enter a date.'),
+                  validator: validateRecordDate,
                 ),
                 const SizedBox(height: 20),
 
                 _buildLabeledTextField(
                   label: 'Repair Type',
+                  field: 'title',
                   hint: 'e.g. Chain Replacement',
                   initialValue: initialData?['title'],
                   prefixIcon: Icons.build_outlined,
@@ -84,6 +116,7 @@ class _AddRepairScreenState extends State<AddRepairScreen> {
                           const SizedBox(height: 8),
                           _buildSimpleTextField(
                             hint: 'e.g. 45.00',
+                            field: 'cost',
                             validator: validateRecordNumber,
                             initialValue: initialData?['cost']?.replaceAll(
                               '\$',
@@ -109,6 +142,7 @@ class _AddRepairScreenState extends State<AddRepairScreen> {
                           const SizedBox(height: 8),
                           _buildSimpleTextField(
                             hint: 'e.g. 1,250',
+                            field: 'mileage',
                             validator: (value) =>
                                 validateRecordNumber(value, unit: 'km'),
                             initialValue: initialData?['mileage'],
@@ -180,6 +214,7 @@ class _AddRepairScreenState extends State<AddRepairScreen> {
                 const SizedBox(height: 8),
                 TextFormField(
                   maxLines: 4,
+                  onSaved: (value) => _values['notes'] = value?.trim() ?? '',
                   initialValue:
                       initialData?['notes'] ??
                       (isEditing ? 'Some notes about repair' : null),
@@ -205,13 +240,14 @@ class _AddRepairScreenState extends State<AddRepairScreen> {
                 ),
                 const SizedBox(height: 32),
 
+                if (_error != null)
+                  Text(_error!, style: const TextStyle(color: Colors.red)),
+                if (_busy) const LinearProgressIndicator(),
                 // Головна кнопка дії
                 CustomButton(
                   text: isEditing ? 'Update Repair' : 'Save Repair',
                   onPressed: () {
-                    if (_formKey.currentState!.validate()) {
-                      Navigator.pop(context);
-                    }
+                    if (!_busy) _save();
                   },
                 ),
 
@@ -223,11 +259,17 @@ class _AddRepairScreenState extends State<AddRepairScreen> {
                     backgroundColor: const Color(0xFFBEBEBE),
                     textColor: Colors.white,
                     onPressed: () async {
+                      if (_busy) return;
                       final confirmed = await showDeleteConfirmationDialog(
                         context,
                       );
                       if (confirmed == true && context.mounted) {
-                        Navigator.pop(context);
+                        await _run(
+                          () => context.read<JournalModel>().deleteRecord(
+                            true,
+                            initialData!['id']!,
+                          ),
+                        );
                       }
                     },
                   ),
@@ -243,6 +285,7 @@ class _AddRepairScreenState extends State<AddRepairScreen> {
   Widget _buildLabeledTextField({
     required String label,
     required String hint,
+    required String field,
     String? initialValue,
     IconData? prefixIcon,
     String? Function(String?)? validator,
@@ -250,6 +293,7 @@ class _AddRepairScreenState extends State<AddRepairScreen> {
     return TextFormField(
       initialValue: initialValue,
       validator: validator,
+      onSaved: (value) => _values[field] = value?.trim() ?? '',
       decoration: InputDecoration(
         labelText: label,
         hintText: hint,
@@ -280,12 +324,14 @@ class _AddRepairScreenState extends State<AddRepairScreen> {
 
   Widget _buildSimpleTextField({
     required String hint,
+    required String field,
     String? initialValue,
     String? Function(String?)? validator,
   }) {
     return TextFormField(
       initialValue: initialValue,
       validator: validator,
+      onSaved: (value) => _values[field] = value?.trim() ?? '',
       decoration: InputDecoration(
         hintText: hint,
         hintStyle: const TextStyle(color: Color(0xFF9E9E9E)),

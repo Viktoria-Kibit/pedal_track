@@ -1,5 +1,9 @@
 // lib/screens/repairs_screen.dart
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../state/journal_model.dart';
+import 'record_details_screen.dart';
 
 import 'add_repair_screen.dart';
 
@@ -11,40 +15,22 @@ class RepairsScreen extends StatefulWidget {
 }
 
 class _RepairsScreenState extends State<RepairsScreen> {
-  // Статичні дані про ремонти з розширеними полями для редагування
-  static const List<Map<String, String>> _mockRepairs = [
-    {
-      'title': 'Chain Replacement',
-      'date': 'Sep 29, 2026',
-      'cost': '\$45.00',
-      'mileage': '1,250 km',
-      'notes': 'Replaced old chain with KMC X10',
-    },
-    {
-      'title': 'New Brake Pads',
-      'date': 'Sep 22, 2026',
-      'cost': '\$28.00',
-      'mileage': '1,180 km',
-      'notes': 'Front and rear brake pads replaced',
-    },
-    {
-      'title': 'Rear Tire Replacement',
-      'date': 'Sep 15, 2026',
-      'cost': '\$52.00',
-      'mileage': '1,095 km',
-      'notes': 'Installed Continental Grand Prix 5000',
-    },
-    {
-      'title': 'Drivetrain Tune-Up',
-      'date': 'Sep 8, 2026',
-      'cost': '\$35.00',
-      'mileage': '980 km',
-      'notes': 'Cleaned cassette, derailleurs, and lubricated chain',
-    },
-  ];
+  String _filter = 'All';
 
   @override
   Widget build(BuildContext context) {
+    final journal = context.watch<JournalModel>();
+    final records = journal.repairs.where((record) {
+      final title = record['title']!.toLowerCase();
+      return switch (_filter) {
+        'Drivetrain' => RegExp(
+          'chain|drivetrain|cassette|derailleur',
+        ).hasMatch(title),
+        'Tires' => RegExp('tire|tyre').hasMatch(title),
+        'Brakes' => title.contains('brake'),
+        _ => true,
+      };
+    }).toList();
     return Scaffold(
       backgroundColor: const Color(0xFFF8F9FA),
       appBar: AppBar(
@@ -74,7 +60,7 @@ class _RepairsScreenState extends State<RepairsScreen> {
                 scrollDirection: Axis.horizontal,
                 child: Row(
                   children: [
-                    _buildFilterChip('All', isSelected: true),
+                    _buildFilterChip('All'),
                     const SizedBox(width: 8),
                     _buildFilterChip('Drivetrain'),
                     const SizedBox(width: 8),
@@ -88,32 +74,51 @@ class _RepairsScreenState extends State<RepairsScreen> {
 
             // Список ремонтів із відкриттям редагування за тап-івентом
             Expanded(
-              child: ListView.builder(
-                padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                itemCount: _mockRepairs.length,
-                itemBuilder: (context, index) {
-                  final repair = _mockRepairs[index];
-                  return InkWell(
-                    borderRadius: BorderRadius.circular(16),
-                    onTap: () {
-                      // Перехід на екран у режимі редагування з передачею даних
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) =>
-                              AddRepairScreen(initialData: repair),
-                        ),
-                      );
-                    },
-                    child: _buildRepairCard(
-                      title: repair['title']!,
-                      date: repair['date']!,
-                      cost: repair['cost']!,
-                      mileage: repair['mileage']!,
+              child: journal.loading
+                  ? const Center(child: CircularProgressIndicator())
+                  : journal.error != null
+                  ? Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(journal.error!),
+                          TextButton(
+                            onPressed: journal.load,
+                            child: const Text('Retry'),
+                          ),
+                        ],
+                      ),
+                    )
+                  : records.isEmpty
+                  ? const Center(child: Text('No records for this filter.'))
+                  : ListView.builder(
+                      padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                      itemCount: records.length,
+                      itemBuilder: (context, index) {
+                        final repair = records[index];
+                        return InkWell(
+                          borderRadius: BorderRadius.circular(16),
+                          onTap: () {
+                            // Перехід на екран у режимі редагування з передачею даних
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (context) => RecordDetailsScreen(
+                                  repair: true,
+                                  id: repair['id']!,
+                                ),
+                              ),
+                            );
+                          },
+                          child: _buildRepairCard(
+                            title: repair['title']!,
+                            date: repair['date']!,
+                            cost: repair['cost']!,
+                            mileage: repair['mileage']!,
+                          ),
+                        );
+                      },
                     ),
-                  );
-                },
-              ),
             ),
           ],
         ),
@@ -134,24 +139,12 @@ class _RepairsScreenState extends State<RepairsScreen> {
     );
   }
 
-  Widget _buildFilterChip(String label, {bool isSelected = false}) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      decoration: BoxDecoration(
-        color: isSelected ? const Color(0xFFFF6B00) : Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: isSelected ? const Color(0xFFFF6B00) : const Color(0xFFE0E0E0),
-        ),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          color: isSelected ? Colors.white : const Color(0xFF757575),
-          fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-          fontSize: 14,
-        ),
-      ),
+  Widget _buildFilterChip(String label) {
+    return ChoiceChip(
+      label: Text(label),
+      selected: _filter == label,
+      selectedColor: const Color(0xFFFFCC99),
+      onSelected: (_) => setState(() => _filter = label),
     );
   }
 

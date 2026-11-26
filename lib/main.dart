@@ -8,6 +8,11 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import 'state/auth_model.dart';
+import 'state/journal_model.dart';
+import 'data/journal_storage.dart';
 
 import 'auth/auth_repository.dart';
 import 'screens/login_screen.dart';
@@ -70,17 +75,29 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'PedalTrack',
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFFFF6B00)),
-        useMaterial3: true,
-      ),
-      home: _AuthGate(
-        repository: repository,
-        analytics: analytics,
-        sendTestError: sendTestError,
+    return ChangeNotifierProvider(
+      create: (_) => AuthModel(repository),
+      child: Consumer<AuthModel>(
+        builder: (context, auth, _) => ChangeNotifierProvider(
+          key: ValueKey(auth.account?.id),
+          create: (_) =>
+              JournalModel(JournalStorage(auth.account?.id ?? 'guest'))..load(),
+          child: MaterialApp(
+            title: 'PedalTrack',
+            debugShowCheckedModeBanner: false,
+            theme: ThemeData(
+              colorScheme: ColorScheme.fromSeed(
+                seedColor: const Color(0xFFFF6B00),
+              ),
+              useMaterial3: true,
+            ),
+            home: _AuthGate(
+              repository: repository,
+              analytics: analytics,
+              sendTestError: sendTestError,
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -101,7 +118,6 @@ class _AuthGate extends StatefulWidget {
 }
 
 class _AuthGateState extends State<_AuthGate> {
-  late final _accounts = widget.repository.accounts;
   bool _submitting = false;
 
   void _log(Future<void> Function(FirebaseAnalytics analytics) event) {
@@ -118,27 +134,24 @@ class _AuthGateState extends State<_AuthGate> {
 
   @override
   Widget build(BuildContext context) {
-    return StreamBuilder<Account?>(
-      stream: _accounts,
-      builder: (context, snapshot) {
-        if (snapshot.hasError) {
+    return Consumer<AuthModel>(
+      builder: (context, auth, _) {
+        if (auth.sessionError != null) {
           return const Scaffold(
             body: Center(
-              child: Text(
-                'Could not restore your session. Reopen the app and try again.',
-              ),
+              child: Text('Could not restore your session. Reopen the app.'),
             ),
           );
         }
-        if (snapshot.connectionState == ConnectionState.waiting) {
+        if (auth.loading) {
           return const Scaffold(
             body: Center(child: CircularProgressIndicator()),
           );
         }
-        final account = snapshot.data;
+        final account = auth.account;
         if (account == null || _submitting) {
           return LoginScreen(
-            repository: widget.repository,
+            repository: auth,
             onBusyChanged: (busy) => setState(() => _submitting = busy),
             onAuth: (registered) => _log(
               (analytics) => registered
@@ -149,7 +162,7 @@ class _AuthGateState extends State<_AuthGate> {
         }
         return MainScreen(
           key: ValueKey(account.id),
-          repository: widget.repository,
+          repository: auth,
           account: account,
           onScreen: (screen) =>
               _log((analytics) => analytics.logScreenView(screenName: screen)),

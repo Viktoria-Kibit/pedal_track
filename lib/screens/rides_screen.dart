@@ -1,5 +1,9 @@
 // lib/screens/rides_screen.dart
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../state/journal_model.dart';
+import 'record_details_screen.dart';
 
 import 'add_ride_screen.dart';
 
@@ -11,44 +15,27 @@ class RidesScreen extends StatefulWidget {
 }
 
 class _RidesScreenState extends State<RidesScreen> {
-  // Статичні дані про поїздки з розширеними полями для редагування
-  static const List<Map<String, String>> _mockRides = [
-    {
-      'date': 'Sep 28, 2026',
-      'distance': '45.2 km',
-      'duration': '2h 15m',
-      'hours': '2 h',
-      'minutes': '15 min',
-      'notes': 'Great morning ride along the river side',
-    },
-    {
-      'date': 'Sep 25, 2026',
-      'distance': '32.1 km',
-      'duration': '1h 38m',
-      'hours': '1 h',
-      'minutes': '38 min',
-      'notes': 'Evening sprint with friends',
-    },
-    {
-      'date': 'Sep 22, 2026',
-      'distance': '18.5 km',
-      'duration': '55m',
-      'hours': '0 h',
-      'minutes': '55 min',
-      'notes': 'Short commute to university',
-    },
-    {
-      'date': 'Sep 19, 2026',
-      'distance': '50.0 km',
-      'duration': '2h 40m',
-      'hours': '2 h',
-      'minutes': '40 min',
-      'notes': 'Weekend long distance ride',
-    },
-  ];
+  String _filter = 'All';
 
   @override
   Widget build(BuildContext context) {
+    final journal = context.watch<JournalModel>();
+    final records = journal.rides.where((record) {
+      final date = recordDate(record['date']!);
+      final now = DateTime.now();
+      final monday = DateTime(
+        now.year,
+        now.month,
+        now.day,
+      ).subtract(Duration(days: now.weekday - 1));
+      return switch (_filter) {
+        'This Week' =>
+          !date.isBefore(monday) &&
+              date.isBefore(monday.add(const Duration(days: 7))),
+        'This Month' => date.year == now.year && date.month == now.month,
+        _ => true,
+      };
+    }).toList();
     return Scaffold(
       backgroundColor: const Color(0xFFF8F9FA),
       appBar: AppBar(
@@ -78,7 +65,7 @@ class _RidesScreenState extends State<RidesScreen> {
                 scrollDirection: Axis.horizontal,
                 child: Row(
                   children: [
-                    _buildFilterChip('All', isSelected: true),
+                    _buildFilterChip('All'),
                     const SizedBox(width: 8),
                     _buildFilterChip('This Week'),
                     const SizedBox(width: 8),
@@ -90,31 +77,50 @@ class _RidesScreenState extends State<RidesScreen> {
 
             // Список поїздок із можливістю кліку для редагування
             Expanded(
-              child: ListView.builder(
-                padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                itemCount: _mockRides.length,
-                itemBuilder: (context, index) {
-                  final ride = _mockRides[index];
-                  return InkWell(
-                    borderRadius: BorderRadius.circular(16),
-                    onTap: () {
-                      // Перехід на екран у режимі редагування з передачею даних
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) =>
-                              AddRideScreen(initialData: ride),
-                        ),
-                      );
-                    },
-                    child: _buildRideCard(
-                      date: ride['date']!,
-                      distance: ride['distance']!,
-                      duration: ride['duration']!,
+              child: journal.loading
+                  ? const Center(child: CircularProgressIndicator())
+                  : journal.error != null
+                  ? Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(journal.error!),
+                          TextButton(
+                            onPressed: journal.load,
+                            child: const Text('Retry'),
+                          ),
+                        ],
+                      ),
+                    )
+                  : records.isEmpty
+                  ? const Center(child: Text('No records for this filter.'))
+                  : ListView.builder(
+                      padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                      itemCount: records.length,
+                      itemBuilder: (context, index) {
+                        final ride = records[index];
+                        return InkWell(
+                          borderRadius: BorderRadius.circular(16),
+                          onTap: () {
+                            // Перехід на екран у режимі редагування з передачею даних
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (context) => RecordDetailsScreen(
+                                  repair: false,
+                                  id: ride['id']!,
+                                ),
+                              ),
+                            );
+                          },
+                          child: _buildRideCard(
+                            date: ride['date']!,
+                            distance: ride['distance']!,
+                            duration: ride['duration']!,
+                          ),
+                        );
+                      },
                     ),
-                  );
-                },
-              ),
             ),
           ],
         ),
@@ -135,24 +141,12 @@ class _RidesScreenState extends State<RidesScreen> {
     );
   }
 
-  Widget _buildFilterChip(String label, {bool isSelected = false}) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      decoration: BoxDecoration(
-        color: isSelected ? const Color(0xFFFF6B00) : Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: isSelected ? const Color(0xFFFF6B00) : const Color(0xFFE0E0E0),
-        ),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          color: isSelected ? Colors.white : const Color(0xFF757575),
-          fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-          fontSize: 14,
-        ),
-      ),
+  Widget _buildFilterChip(String label) {
+    return ChoiceChip(
+      label: Text(label),
+      selected: _filter == label,
+      selectedColor: const Color(0xFFFFCC99),
+      onSelected: (_) => setState(() => _filter = label),
     );
   }
 

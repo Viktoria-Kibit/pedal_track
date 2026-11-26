@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:pedal_track/auth/auth_repository.dart';
 import 'package:pedal_track/main.dart';
 
@@ -73,6 +74,7 @@ Future<void> fill(WidgetTester tester, int index, String value) async {
 }
 
 void main() {
+  setUp(() => SharedPreferences.setMockInitialValues({}));
   testWidgets('Registration validates the form before creating an account', (
     tester,
   ) async {
