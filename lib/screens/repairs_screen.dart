@@ -143,7 +143,13 @@ class _RepairsScreenState extends State<RepairsScreen> {
     return ChoiceChip(
       label: Text(label),
       selected: _filter == label,
-      selectedColor: const Color(0xFFFFCC99),
+      showCheckmark: false,
+      selectedColor: const Color(0xFFFF6B00),
+      backgroundColor: Colors.white,
+      labelStyle: TextStyle(
+        color: _filter == label ? Colors.white : const Color(0xFF757575),
+      ),
+      shape: const StadiumBorder(side: BorderSide(color: Color(0xFFE0E0E0))),
       onSelected: (_) => setState(() => _filter = label),
     );
   }

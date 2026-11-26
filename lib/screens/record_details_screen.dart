@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../state/journal_model.dart';
+import '../core/widgets/custom_button.dart';
 import 'add_ride_screen.dart';
 import 'add_repair_screen.dart';
 
@@ -64,9 +65,8 @@ class RecordDetailsScreen extends StatelessWidget {
               ),
             ),
           const SizedBox(height: 24),
-          FilledButton.icon(
-            icon: const Icon(Icons.edit_outlined),
-            label: const Text('Edit'),
+          CustomButton(
+            text: 'Edit',
             onPressed: () async {
               await Navigator.push(
                 context,

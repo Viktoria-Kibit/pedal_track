@@ -86,8 +86,50 @@ class MyApp extends StatelessWidget {
             title: 'PedalTrack',
             debugShowCheckedModeBanner: false,
             theme: ThemeData(
-              colorScheme: ColorScheme.fromSeed(
-                seedColor: const Color(0xFFFF6B00),
+              colorScheme: const ColorScheme.light(
+                primary: Color(0xFFFF6B00),
+                onPrimary: Colors.white,
+                primaryContainer: Color(0xFFFFEECC),
+                onPrimaryContainer: Color(0xFFFF6B00),
+                secondary: Color(0xFFFF6B00),
+                onSecondary: Colors.white,
+                surface: Colors.white,
+                onSurface: Color(0xFF1E1E1E),
+                onSurfaceVariant: Color(0xFF757575),
+                surfaceContainerLowest: Colors.white,
+                surfaceContainerLow: Colors.white,
+                surfaceContainer: Colors.white,
+                surfaceContainerHigh: Colors.white,
+                surfaceContainerHighest: Color(0xFFF8F9FA),
+                outline: Color(0xFFE0E0E0),
+                outlineVariant: Color(0xFFF1F1F1),
+              ),
+              appBarTheme: const AppBarTheme(
+                backgroundColor: Colors.white,
+                foregroundColor: Color(0xFF1E1E1E),
+                surfaceTintColor: Colors.transparent,
+                elevation: 0,
+                titleTextStyle: TextStyle(
+                  color: Color(0xFF1E1E1E),
+                  fontWeight: FontWeight.bold,
+                  fontSize: 22,
+                ),
+              ),
+              cardTheme: CardThemeData(
+                color: Colors.white,
+                surfaceTintColor: Colors.transparent,
+                elevation: 0,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  side: const BorderSide(color: Color(0xFFF1F1F1)),
+                ),
+              ),
+              bottomNavigationBarTheme: const BottomNavigationBarThemeData(
+                backgroundColor: Colors.white,
+              ),
+              dialogTheme: const DialogThemeData(
+                backgroundColor: Colors.white,
+                surfaceTintColor: Colors.transparent,
               ),
               useMaterial3: true,
             ),
