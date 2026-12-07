@@ -1,4 +1,35 @@
-# PedalTrack · лабораторна робота №5
+# PedalTrack · лабораторна робота №6
+
+PedalTrack — щоденник велосипедиста для Android, варіант 11. У гілці `lab6-cloud-sync` після входу журнали поїздок і ремонтів завантажуються з Cloud Firestore. Дані розділені за Firebase UID, а Provider оновлює списки та статистику після підтвердженого запису.
+
+- Поїздки зберігаються в `users/{uid}/rides`, ремонти — у `users/{uid}/repairs`. У поїздки можна додати текстовий маршрут.
+- У формах ремонту й профілю можна вибрати JPEG або PNG з галереї чи камери. Репозиторій завантажує файл до Firebase Storage й повертає URL для запису ремонту або профілю.
+- Попередній локальний журнал ЛР №5 можна відкрити у гілці `lab5-local-state`. Записи з SharedPreferences автоматично не переносяться до Firestore.
+
+## Налаштування Firebase
+
+1. Зареєструйте Android-застосунок `com.example.pedal_track` і покладіть його `google-services.json` у `android/app/`.
+2. Увімкніть **Authentication → Email/Password**. Відкрийте або створіть базу Firestore `(default)` у режимі Production та опублікуйте `firestore.rules`.
+3. Для фото потрібні активний Firebase Storage bucket, його назва в конфігурації Android і правила з `storage.rules`. На навчальному проєкті `pedaltrack-f872a` Firestore створено в регіоні `europe-central2` і правила Firestore опубліковано. Firebase Storage у цьому проєкті вимагає підключення Blaze.
+
+## Запуск і перевірки
+
+```powershell
+flutter pub get
+dart analyze lib test
+flutter test
+flutter build apk --debug
+flutter devices
+flutter run -d ID_ТЕЛЕФОНА
+```
+
+APK з’являється у `build/app/outputs/flutter-apk/app-debug.apk`. На Android перевірте CRUD поїздки й ремонту, повторне завантаження журналів після перезапуску та розділення записів двох акаунтів. Після активації Storage перевірте завантаження, заміну й відкриття фото ремонту й аватара.
+
+[Звіт ЛР №6](docs/lab6/Кібіт_ЛР6.docx)
+
+## Попередні лабораторні
+
+## PedalTrack · лабораторна робота №5
 
 PedalTrack — щоденник велосипедиста для Android, варіант 11. Гілка `lab5-local-state` продовжує ЛР №4 та додає керування станом через Provider і локальне збереження журналів через SharedPreferences.
 
