@@ -39,6 +39,7 @@ class RecordDetailsScreen extends StatelessWidget {
             'date': 'Date',
             'distance': 'Distance (km)',
             'duration': 'Duration',
+            if (record['route']?.isNotEmpty == true) 'route': 'Route',
             'notes': 'Notes',
           };
     return Scaffold(
@@ -53,6 +54,13 @@ class RecordDetailsScreen extends StatelessWidget {
             color: const Color(0xFFFF6B00),
           ),
           const SizedBox(height: 24),
+          if (repair && record['photoUrl'] != null)
+            Image.network(
+              record['photoUrl']!,
+              height: 200,
+              fit: BoxFit.contain,
+              errorBuilder: (_, _, _) => const Text('Photo is unavailable.'),
+            ),
           for (final field in fields.entries)
             Card(
               child: ListTile(

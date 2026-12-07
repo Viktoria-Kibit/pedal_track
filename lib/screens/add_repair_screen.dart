@@ -1,8 +1,15 @@
 // lib/screens/add_repair_screen.dart
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+
+import '../core/pick_photo.dart';
+
 import 'package:provider/provider.dart';
 
 import '../state/journal_model.dart';
+import '../state/record_form_model.dart';
 
 import '../core/record_validators.dart';
 import '../core/widgets/delete_confirmation_dialog.dart';
@@ -23,8 +30,42 @@ class _AddRepairScreenState extends State<AddRepairScreen> {
   bool get isEditing => initialData != null;
 
   final Map<String, String> _values = {};
-  bool _busy = false;
-  String? _error;
+  final _formState = RecordFormModel();
+  bool get _busy => _formState.busy;
+  String? get _error => _formState.error;
+
+  @override
+  void initState() {
+    super.initState();
+    _formState.addListener(_refreshForm);
+  }
+
+  void _refreshForm() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    _formState.dispose();
+    super.dispose();
+  }
+
+  XFile? _photo;
+  bool _picking = false;
+
+  Future<void> _choosePhoto() async {
+    setState(() => _picking = true);
+    try {
+      final photo = await pickPhoto(context);
+      if (mounted && photo != null) {
+        setState(() => _photo = photo);
+      }
+    } catch (_) {
+      if (mounted) _formState.showError('Could not select a photo.');
+    } finally {
+      if (mounted) setState(() => _picking = false);
+    }
+  }
 
   Future<void> _save() async {
     if (_busy || !_formKey.currentState!.validate()) return;
@@ -33,24 +74,15 @@ class _AddRepairScreenState extends State<AddRepairScreen> {
     record['cost'] = '\$${recordNumber(record['cost']!).toStringAsFixed(2)}';
     record['mileage'] =
         '${recordNumber(record['mileage']!).toStringAsFixed(1)} km';
-    await _run(() => context.read<JournalModel>().saveRecord(true, record));
+    await _run(
+      () =>
+          context.read<JournalModel>().saveRecord(true, record, photo: _photo),
+    );
   }
 
   Future<void> _run(Future<void> Function() operation) async {
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
-    try {
-      await operation();
-      if (mounted) Navigator.pop(context);
-    } catch (_) {
-      if (mounted) {
-        setState(() => _error = 'Could not save changes. Try again.');
-      }
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
+    final success = await _formState.run(operation);
+    if (mounted && success) Navigator.pop(context);
   }
 
   @override
@@ -166,44 +198,30 @@ class _AddRepairScreenState extends State<AddRepairScreen> {
                   ),
                 ),
                 const SizedBox(height: 8),
-                Container(
-                  height: 160,
-                  width: double.infinity,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(12),
-                    image: const DecorationImage(
-                      image: NetworkImage(
-                        'https://images.unsplash.com/photo-1576435728678-68ce0f6eb293?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80',
-                      ),
-                      fit: BoxFit.cover,
-                    ),
+                if (_photo != null)
+                  Image.file(
+                    File(_photo!.path),
+                    height: 160,
+                    width: double.infinity,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, _, _) =>
+                        const Text('Photo is unavailable.'),
+                  )
+                else if (initialData?['photoUrl'] != null)
+                  Image.network(
+                    initialData!['photoUrl']!,
+                    height: 160,
+                    width: double.infinity,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, _, _) =>
+                        const Text('Photo is unavailable.'),
                   ),
-                  child: Container(
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(12),
-                      color: Colors.black.withValues(alpha: 0.4),
-                    ),
-                    child: const Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          Icons.camera_alt_outlined,
-                          color: Colors.white,
-                          size: 36,
-                        ),
-                        SizedBox(height: 8),
-                        Text(
-                          'Change Photo',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 14,
-                          ),
-                        ),
-                      ],
-                    ),
+                if (context.read<JournalModel>().photos != null)
+                  OutlinedButton.icon(
+                    onPressed: _busy || _picking ? null : _choosePhoto,
+                    icon: const Icon(Icons.add_a_photo_outlined),
+                    label: const Text('Choose receipt / part photo'),
                   ),
-                ),
                 const SizedBox(height: 20),
 
                 const Text(
@@ -250,7 +268,7 @@ class _AddRepairScreenState extends State<AddRepairScreen> {
                 CustomButton(
                   text: isEditing ? 'Update Repair' : 'Save Repair',
                   onPressed: () {
-                    if (!_busy) _save();
+                    if (!_busy && !_picking) _save();
                   },
                 ),
 

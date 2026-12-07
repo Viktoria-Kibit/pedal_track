@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:ui';
 
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_storage/firebase_storage.dart';
 import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -13,6 +15,7 @@ import 'package:provider/provider.dart';
 import 'state/auth_model.dart';
 import 'state/journal_model.dart';
 import 'data/journal_storage.dart';
+import 'data/firestore_journal_repository.dart';
 
 import 'auth/auth_repository.dart';
 import 'screens/login_screen.dart';
@@ -36,6 +39,11 @@ Future<void> main() async {
     runApp(
       MyApp(
         repository: FirebaseAuthRepository(FirebaseAuth.instance),
+        createJournal: (account) => JournalModel.cloud(
+          FirestoreJournalRepository(FirebaseFirestore.instance, account.id),
+          PhotoRepository(FirebaseStorage.instance, account.id),
+          account,
+        ),
         analytics: analytics,
         sendTestError: kDebugMode
             ? () => crashlytics.recordError(
@@ -66,10 +74,12 @@ class MyApp extends StatelessWidget {
   const MyApp({
     super.key,
     required this.repository,
+    this.createJournal,
     this.analytics,
     this.sendTestError,
   });
   final AuthRepository repository;
+  final JournalModel Function(Account)? createJournal;
   final FirebaseAnalytics? analytics;
   final Future<void> Function()? sendTestError;
 
@@ -80,8 +90,13 @@ class MyApp extends StatelessWidget {
       child: Consumer<AuthModel>(
         builder: (context, auth, _) => ChangeNotifierProvider(
           key: ValueKey(auth.account?.id),
-          create: (_) =>
-              JournalModel(JournalStorage(auth.account?.id ?? 'guest'))..load(),
+          create: (_) {
+            final account = auth.account;
+            if (account != null && createJournal != null) {
+              return createJournal!(account)..load();
+            }
+            return JournalModel(JournalStorage(account?.id ?? 'guest'))..load();
+          },
           child: MaterialApp(
             title: 'PedalTrack',
             debugShowCheckedModeBanner: false,

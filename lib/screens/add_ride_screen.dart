@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../state/journal_model.dart';
+import '../state/record_form_model.dart';
 
 import '../core/record_validators.dart';
 import '../core/widgets/delete_confirmation_dialog.dart';
@@ -23,8 +24,25 @@ class _AddRideScreenState extends State<AddRideScreen> {
   bool get isEditing => initialData != null;
 
   final Map<String, String> _values = {};
-  bool _busy = false;
-  String? _error;
+  final _formState = RecordFormModel();
+  bool get _busy => _formState.busy;
+  String? get _error => _formState.error;
+
+  @override
+  void initState() {
+    super.initState();
+    _formState.addListener(_refreshForm);
+  }
+
+  void _refreshForm() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    _formState.dispose();
+    super.dispose();
+  }
 
   Future<void> _save() async {
     if (_busy || !_formKey.currentState!.validate()) return;
@@ -39,7 +57,7 @@ class _AddRideScreenState extends State<AddRideScreen> {
       record['minutes']!.isEmpty ? '0' : record['minutes']!,
     );
     if (hours * 60 + minutes <= 0) {
-      setState(() => _error = 'Enter a duration greater than zero.');
+      _formState.showError('Enter a duration greater than zero.');
       return;
     }
     record['hours'] = hours.toInt().toString();
@@ -49,20 +67,8 @@ class _AddRideScreenState extends State<AddRideScreen> {
   }
 
   Future<void> _run(Future<void> Function() operation) async {
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
-    try {
-      await operation();
-      if (mounted) Navigator.pop(context);
-    } catch (_) {
-      if (mounted) {
-        setState(() => _error = 'Could not save changes. Try again.');
-      }
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
+    final success = await _formState.run(operation);
+    if (mounted && success) Navigator.pop(context);
   }
 
   @override
@@ -161,6 +167,13 @@ class _AddRideScreenState extends State<AddRideScreen> {
                 ),
                 const SizedBox(height: 20),
 
+                _buildLabeledTextField(
+                  label: 'Route (optional)',
+                  field: 'route',
+                  hint: 'e.g. Park loop',
+                  initialValue: initialData?['route'],
+                ),
+                const SizedBox(height: 20),
                 const Text(
                   'Notes',
                   style: TextStyle(

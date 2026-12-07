@@ -1,30 +1,23 @@
 import 'package:flutter/foundation.dart';
-import 'package:intl/intl.dart';
+import 'package:image_picker/image_picker.dart';
 
+import '../auth/auth_repository.dart';
+import '../core/record_values.dart';
+import '../data/firestore_journal_repository.dart';
 import '../data/journal_storage.dart';
 
-DateTime recordDate(String value) {
-  if (RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(value)) {
-    return DateFormat('yyyy-MM-dd').parseStrict(value);
-  }
-  return DateFormat('MMM d, yyyy', 'en_US').parseStrict(value);
-}
-
-String? validateRecordDate(String? value) {
-  try {
-    recordDate(value?.trim() ?? '');
-    return null;
-  } catch (_) {
-    return 'Use YYYY-MM-DD or Sep 29, 2026.';
-  }
-}
-
-double recordNumber(String value) =>
-    double.parse(value.replaceAll(RegExp(r'[^0-9.]'), ''));
+export '../core/record_values.dart';
 
 class JournalModel extends ChangeNotifier {
-  JournalModel(this.storage);
-  final JournalStorage storage;
+  JournalModel(this.storage) : cloud = null, photos = null, account = null;
+
+  JournalModel.cloud(this.cloud, this.photos, this.account) : storage = null;
+
+  final JournalStorage? storage;
+  final FirestoreJournalRepository? cloud;
+  final PhotoRepository? photos;
+  final Account? account;
+  bool _profileSynced = false;
   List<Map<String, String>> _rides = [];
   List<Map<String, String>> _repairs = [];
   bool loading = true;
@@ -50,17 +43,35 @@ class JournalModel extends ChangeNotifier {
     error = null;
     _notify();
     try {
-      final data = await storage.load();
+      final remote = cloud;
+      if (remote != null) {
+        if (!_profileSynced && account != null) {
+          _profileSynced = true;
+          remote.saveProfile(account!).catchError((Object error) {
+            _profileSynced = false;
+            debugPrint('Profile sync failed: $error');
+          });
+        }
+        final lists = await Future.wait([
+          remote.read(false),
+          remote.read(true),
+        ]);
+        _rides = lists[0];
+        _repairs = lists[1];
+        return;
+      }
+      final local = storage!;
+      final data = await local.load();
       if (data == null) {
         _rides = _seed(_initialRides, 'ride');
         _repairs = _seed(_initialRepairs, 'repair');
-        await storage.save({'rides': _rides, 'repairs': _repairs});
+        await local.save({'rides': _rides, 'repairs': _repairs});
       } else {
         _rides = _decode(data['rides']);
         _repairs = _decode(data['repairs']);
       }
     } catch (_) {
-      error = 'Could not load the local journal. Tap Retry.';
+      error = 'Could not load the journal. Tap Retry.';
     } finally {
       loading = false;
       _notify();
@@ -83,7 +94,31 @@ class JournalModel extends ChangeNotifier {
     (index) => {...records[index], 'id': '$prefix-$index'},
   );
 
-  Future<void> saveRecord(bool repair, Map<String, String> record) async {
+  Future<void> saveRecord(
+    bool repair,
+    Map<String, String> record, {
+    XFile? photo,
+  }) async {
+    final remote = cloud;
+    if (remote != null) {
+      final existingId = record['id'];
+      final id = existingId ?? remote.newId(repair);
+      await _cloudMutation(repair, (records) async {
+        final form = {...record};
+        if (repair && photo != null) {
+          form['photoUrl'] = await photos!.upload(photo, repairId: id);
+        }
+        final saved = await remote.save(
+          repair,
+          id,
+          form,
+          editing: existingId != null,
+        );
+        records.removeWhere((item) => item['id'] == id);
+        records.add(saved);
+      });
+      return;
+    }
     final records = List<Map<String, String>>.of(repair ? _repairs : _rides);
     final id = record['id'];
     final index = records.indexWhere((item) => item['id'] == id);
@@ -101,10 +136,61 @@ class JournalModel extends ChangeNotifier {
   }
 
   Future<void> deleteRecord(bool repair, String id) async {
+    final remote = cloud;
+    if (remote != null) {
+      await _cloudMutation(repair, (records) async {
+        await remote.delete(repair, id);
+        records.removeWhere((item) => item['id'] == id);
+      });
+      return;
+    }
     final records = (repair ? _repairs : _rides)
         .where((item) => item['id'] != id)
         .toList();
     await _commit(repair, records);
+  }
+
+  Future<String?> saveProfile(
+    AuthRepository auth,
+    Account current,
+    String name,
+    String? url, {
+    XFile? photo,
+  }) async {
+    final photoUrl = photo == null ? url : await photos!.upload(photo);
+    await auth.updateProfile(name, photoUrl);
+    await cloud?.saveProfile(
+      Account(
+        id: current.id,
+        email: current.email,
+        name: name,
+        photoUrl: photoUrl,
+      ),
+    );
+    return photoUrl;
+  }
+
+  Future<void> _cloudMutation(
+    bool repair,
+    Future<void> Function(List<Map<String, String>>) change,
+  ) async {
+    if (loading || saving || error != null) {
+      throw StateError('Journal is unavailable.');
+    }
+    saving = true;
+    _notify();
+    try {
+      final records = List<Map<String, String>>.of(repair ? _repairs : _rides);
+      await change(records);
+      if (repair) {
+        _repairs = records;
+      } else {
+        _rides = records;
+      }
+    } finally {
+      saving = false;
+      _notify();
+    }
   }
 
   Future<void> _commit(bool repair, List<Map<String, String>> records) async {
@@ -116,7 +202,7 @@ class JournalModel extends ChangeNotifier {
     try {
       final rides = repair ? _rides : records;
       final repairs = repair ? records : _repairs;
-      await storage.save({'rides': rides, 'repairs': repairs});
+      await storage!.save({'rides': rides, 'repairs': repairs});
       _rides = rides;
       _repairs = repairs;
     } finally {
