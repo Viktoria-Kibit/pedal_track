@@ -3,7 +3,6 @@ import 'dart:io';
 import 'dart:ui';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_storage/firebase_storage.dart';
 import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -16,6 +15,7 @@ import 'state/auth_model.dart';
 import 'state/journal_model.dart';
 import 'data/journal_storage.dart';
 import 'data/firestore_journal_repository.dart';
+import 'data/photo_repository.dart';
 
 import 'auth/auth_repository.dart';
 import 'screens/login_screen.dart';
@@ -36,12 +36,24 @@ Future<void> main() async {
     };
 
     final analytics = FirebaseAnalytics.instance;
+    const storageUrl = String.fromEnvironment(
+      'PEDALTRACK_PHOTO_ENDPOINT',
+      defaultValue:
+          'https://iwyotadgkcjqjcfdfpud.supabase.co/functions/v1/upload-photo',
+    );
+    final photoEndpoint = Uri.tryParse(storageUrl);
     runApp(
       MyApp(
         repository: FirebaseAuthRepository(FirebaseAuth.instance),
         createJournal: (account) => JournalModel.cloud(
           FirestoreJournalRepository(FirebaseFirestore.instance, account.id),
-          PhotoRepository(FirebaseStorage.instance, account.id),
+          photoEndpoint != null && photoEndpoint.scheme == 'https'
+              ? PhotoRepository(
+                  FirebaseAuth.instance,
+                  account.id,
+                  photoEndpoint,
+                )
+              : null,
           account,
         ),
         analytics: analytics,

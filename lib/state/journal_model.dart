@@ -5,6 +5,7 @@ import '../auth/auth_repository.dart';
 import '../core/record_values.dart';
 import '../data/firestore_journal_repository.dart';
 import '../data/journal_storage.dart';
+import '../data/photo_repository.dart';
 
 export '../core/record_values.dart';
 

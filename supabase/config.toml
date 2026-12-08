@@ -1,0 +1,4 @@
+project_id = "pedaltrack-lab6"
+
+[functions.upload-photo]
+verify_jwt = false

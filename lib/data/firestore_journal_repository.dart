@@ -1,8 +1,4 @@
-import 'dart:typed_data';
-
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_storage/firebase_storage.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 
 import '../auth/auth_repository.dart';
@@ -110,41 +106,4 @@ class FirestoreJournalRepository {
 
   Future<void> delete(bool repair, String id) =>
       _records(repair).doc(id).delete();
-}
-
-class PhotoRepository {
-  PhotoRepository(this.storage, this.uid);
-
-  final FirebaseStorage storage;
-  final String uid;
-
-  Future<String> upload(XFile file, {String? repairId}) async {
-    const maxBytes = 5 * 1024 * 1024;
-    if (await file.length() > maxBytes) {
-      throw const FormatException('Choose an image up to 5 MB.');
-    }
-    final bytes = await file.readAsBytes();
-    final type = _imageType(bytes);
-    final folder = repairId == null ? 'profile' : 'repairs/$repairId';
-    final extension = type == 'image/png' ? 'png' : 'jpg';
-    final stamp = DateTime.now().microsecondsSinceEpoch;
-    final ref = storage.ref('users/$uid/$folder/$stamp.$extension');
-    await ref.putData(bytes, SettableMetadata(contentType: type));
-    return ref.getDownloadURL();
-  }
-
-  String _imageType(Uint8List bytes) {
-    const png = [137, 80, 78, 71, 13, 10, 26, 10];
-    if (bytes.length >= png.length &&
-        png.asMap().entries.every((entry) => bytes[entry.key] == entry.value)) {
-      return 'image/png';
-    }
-    if (bytes.length >= 3 &&
-        bytes[0] == 255 &&
-        bytes[1] == 216 &&
-        bytes[2] == 255) {
-      return 'image/jpeg';
-    }
-    throw const FormatException('Choose a JPEG or PNG image.');
-  }
 }
