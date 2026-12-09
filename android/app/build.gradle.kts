@@ -34,6 +34,19 @@ android {
         versionName = flutter.versionName
     }
 
+    flavorDimensions += "environment"
+    productFlavors {
+        create("dev") {
+            dimension = "environment"
+            manifestPlaceholders["appLabel"] = "PedalTrack Dev"
+            versionNameSuffix = "-dev"
+        }
+        create("prod") {
+            dimension = "environment"
+            manifestPlaceholders["appLabel"] = "PedalTrack"
+        }
+    }
+
     buildTypes {
         release {
             // TODO: Add your own signing config for the release build.
