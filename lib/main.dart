@@ -25,7 +25,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   try {
     if (kIsWeb || !Platform.isAndroid) {
-      throw UnsupportedError('This lab is configured for Android.');
+      throw UnsupportedError('This app is configured for Android.');
     }
     await Firebase.initializeApp();
     final crashlytics = FirebaseCrashlytics.instance;
