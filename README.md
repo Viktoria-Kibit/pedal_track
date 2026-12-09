@@ -118,3 +118,18 @@ flutter test
 - Firebase Crashlytics: у консолі з’явився нефатальний виняток `PedalTrack Lab 4 test exception` із тестового Samsung.
 
 Доставку листа для відновлення пароля та зміну пароля в хмарному проєкті окремо ще не перевірено.
+# Лабораторна робота №7
+
+Гілка `lab7-cicd-environment` має два Android flavors:
+
+- `flutter run --flavor dev` запускає PedalTrack Dev.
+- `flutter run --flavor prod` запускає PedalTrack.
+
+Обидва варіанти використовують Android ID `com.example.pedal_track` та наявну
+конфігурацію Firebase. На одному пристрої збірки встановлюються послідовно
+як оновлення за умови сумісного підпису.
+
+GitHub Actions після push у цю гілку перевіряє код, збирає dev APK, зберігає
+артефакт `pedaltrack-dev-apk` і передає його у Firebase App Distribution, якщо
+налаштовані `FIREBASE_APP_ID` та `FIREBASE_SERVICE_ACCOUNT`. Конфігурація
+Android для збірки відновлюється із секрету `ANDROID_GOOGLE_SERVICES_JSON`.
